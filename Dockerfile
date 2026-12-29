@@ -7,6 +7,7 @@ COPY . .
 RUN pnpm vitest run && pnpm tsc --noEmit && pnpm build
 
 FROM nginx:1.27-alpine
+LABEL org.opencontainers.image.source="https://github.com/Agilbay04/plinth"
 COPY scripts/nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 RUN chmod -R a=rX /usr/share/nginx/html
