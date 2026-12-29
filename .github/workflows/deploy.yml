@@ -55,6 +55,8 @@ jobs:
       PORTFOLIO_IMAGE: ghcr.io/agilbay04/plinth:${{ github.sha }}
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Validate SemVer and extract release notes
+        run: bash scripts/release-notes.sh
       - name: Validate required deployment credentials
         run: bash scripts/deploy-guard.sh
       - uses: docker/setup-buildx-action@v4.4.1
@@ -69,7 +71,9 @@ jobs:
           push: true
           tags: |
             ${{ env.PORTFOLIO_IMAGE }}
-            ghcr.io/agilbay04/plinth:latest
+            ghcr.io/${{ github.repository }}:${{ env.VERSION }}
+            ghcr.io/${{ github.repository }}:v${{ env.VERSION }}
+            ghcr.io/${{ github.repository }}:latest
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -82,19 +86,32 @@ jobs:
       - name: Deploy isolated plinth service over verified SSH
         run: bash scripts/deploy.sh
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
-      - name: Create GitHub Release for tag
+        with:
+          fetch-depth: 0
+      - name: Validate SemVer and extract release notes
+        run: bash scripts/release-notes.sh
+      - name: Tag and create GitHub Release if missing
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "${{ github.ref_name }}" >/dev/null 2>&1; then
-            echo "Release ${{ github.ref_name }} already exists, skipping."
+          if git ls-remote --tags origin "refs/tags/${TAG}" | grep -q .; then
+            echo "Tag ${TAG} already exists on origin, skipping tag/release."
           else
-            gh release create "${{ github.ref_name }}" --title "${{ github.ref_name }}" --generate-notes
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "${TAG}" -m "Release ${TAG}"
+            git push origin "${TAG}"
+            if gh release view "${TAG}" >/dev/null 2>&1; then
+              echo "Release ${TAG} already exists, skipping release creation."
+            else
+              gh release create "${TAG}" --title "${TAG}" --notes-file release-notes.md
+            fi
           fi
