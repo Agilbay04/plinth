@@ -1,0 +1,19 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-29
+
+### Added
+
+- Local-first, client-side background removal with `@imgly/background-removal` — zero backend, zero uploads, zero accounts.
+- Drag-and-drop / file-picker image intake with strict validation (PNG, JPG, WebP; 15 MB max) and inline error reporting.
+- Processing progress feedback across model download and inference phases.
+- Preview modes: side-by-side, cutout-only (checkerboard), and original-only views.
+- Export as transparent PNG or WebP via HTML Canvas, with optional solid background fill (presets + custom color) and WebP quality control.
+- Post-removal Crop (Free, 1:1, 4:5, 4:3, 16:9 presets with drag handles and move), Rotate (−90°/+90°), and Flip (horizontal/vertical), applied consistently in live preview and export.
+- GitHub Actions CI/CD (Node 24.22.1 + pnpm): tests, typecheck, build, Docker smoke test, and Tailscale/SSH deploy to GHCR.
+- Focused Vitest unit tests for validation, export helpers, and crop/transform geometry.

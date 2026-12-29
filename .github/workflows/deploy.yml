@@ -1,0 +1,82 @@
+name: Deploy plinth
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: plinth-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.0.7
+        with:
+          version: '12.23.0'
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24.22.1'
+          cache: pnpm
+      - run: node -v && test "$(node -v)" = v24.22.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm vitest run
+      - run: pnpm tsc --noEmit
+      - run: pnpm build
+      - run: bash scripts/test-deploy-guard.sh
+      - run: docker build -t plinth:ci .
+      - run: bash scripts/smoke-image.sh plinth:ci
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+      TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '~/apps/plinth' }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS || secrets.DEPLOY_KNOWN_HOST }}
+      GHCR_USERNAME: ${{ secrets.GHCR_USERNAME || secrets.GHCR_USRNAME }}
+      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+      APP_PORT: ${{ vars.APP_PORT || '3033' }}
+      PORTFOLIO_IMAGE: ghcr.io/agilbay04/plinth:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Validate required deployment credentials
+        run: bash scripts/deploy-guard.sh
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.PORTFOLIO_IMAGE }}
+            ghcr.io/agilbay04/plinth:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: ${{ secrets.TS_TAGS || 'tag:ci' }}
+          ping: ${{ secrets.DEPLOY_HOST }}
+      - name: Deploy isolated plinth service over verified SSH
+        run: bash scripts/deploy.sh
