@@ -71,9 +71,9 @@ jobs:
           push: true
           tags: |
             ${{ env.PORTFOLIO_IMAGE }}
-            ghcr.io/${{ github.repository }}:${{ env.VERSION }}
-            ghcr.io/${{ github.repository }}:v${{ env.VERSION }}
-            ghcr.io/${{ github.repository }}:latest
+            ghcr.io/agilbay04/plinth:${{ env.VERSION }}
+            ghcr.io/agilbay04/plinth:v${{ env.VERSION }}
+            ghcr.io/agilbay04/plinth:latest
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
