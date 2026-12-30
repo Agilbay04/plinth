@@ -24,4 +24,5 @@ dist-ssr
 *.sw?
 
 PLAN.md
+/AGENTS.md
 .commandcode/
