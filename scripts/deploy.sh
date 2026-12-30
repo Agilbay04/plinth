@@ -10,7 +10,6 @@ opts=(-i "$HOME/.ssh/plinth-key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=
 target="$DEPLOY_USER@$DEPLOY_HOST"
 ssh "${opts[@]}" -p "$DEPLOY_PORT" "$target" "mkdir -p $DEPLOY_PATH"
 scp "${opts[@]}" -P "$DEPLOY_PORT" docker-compose.prod.yml "$target:$DEPLOY_PATH/docker-compose.yml"
-printf '%s\n' "$GHCR_TOKEN" | ssh "${opts[@]}" -p "$DEPLOY_PORT" "$target" "docker login ghcr.io -u '$GHCR_USERNAME' --password-stdin"
 ssh "${opts[@]}" -p "$DEPLOY_PORT" "$target" "bash -s -- $DEPLOY_PATH '$PORTFOLIO_IMAGE' '$APP_PORT'" <<'REMOTE'
 set -euo pipefail
 cd "$1"

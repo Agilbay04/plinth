@@ -262,7 +262,7 @@ export default function PreviewCanvas({
 
   return (
     <div className="preview-canvas">
-      <div className="preview-body">
+      <div className="preview-body" style={{ '--preview-ratio': naturalSize.width / naturalSize.height } as React.CSSProperties}>
         {view !== 'cutout' && (
           <div
             ref={originalCellRef}
@@ -273,7 +273,7 @@ export default function PreviewCanvas({
                 className="preview-frame"
                 style={
                   originalFit.width > 0
-                    ? { width: originalFit.width, height: originalFit.height }
+                    ? { '--fit-width': `${originalFit.width}px`, '--fit-height': `${originalFit.height}px` } as React.CSSProperties
                     : undefined
                 }
               >
@@ -292,7 +292,7 @@ export default function PreviewCanvas({
                 className={`preview-frame${backgroundColor ? '' : ' checkerboard'}`}
                 style={{
                   ...(cutoutFit.width > 0
-                    ? { width: cutoutFit.width, height: cutoutFit.height }
+                    ? { '--fit-width': `${cutoutFit.width}px`, '--fit-height': `${cutoutFit.height}px` } as React.CSSProperties
                     : {}),
                   ...(backgroundColor ? { backgroundColor } : {}),
                 }}

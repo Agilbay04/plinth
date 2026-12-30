@@ -1,6 +1,6 @@
 export type Rotation = 0 | 90 | 180 | 270;
 
-export type AspectRatioPreset = 'free' | '1:1' | '4:5' | '4:3' | '16:9';
+export type AspectRatioPreset = 'free' | '1:1' | '4:5' | '5:4' | '3:4' | '4:3' | '9:16' | '16:9';
 
 export interface ImageSize {
   width: number;
@@ -29,7 +29,10 @@ export const IDENTITY_TRANSFORM: TransformState = {
 export const ASPECT_RATIOS: Record<Exclude<AspectRatioPreset, 'free'>, number> = {
   '1:1': 1,
   '4:5': 4 / 5,
+  '5:4': 5 / 4,
+  '3:4': 3 / 4,
   '4:3': 4 / 3,
+  '9:16': 9 / 16,
   '16:9': 16 / 9,
 };
 
@@ -43,6 +46,14 @@ export function normalizeRotation(degrees: number): Rotation {
 
 export function rotateBy(current: Rotation, delta: number): Rotation {
   return normalizeRotation(current + delta);
+}
+
+export function rotateTransformBy(current: TransformState, delta: number): TransformState {
+  const rotation = rotateBy(current.rotation, delta);
+  // Reflections already applied to the image rotate with it.
+  return (rotation - current.rotation) % 180 !== 0
+    ? { rotation, flipHorizontal: current.flipVertical, flipVertical: current.flipHorizontal }
+    : { ...current, rotation };
 }
 
 export function orientedSize(size: ImageSize, rotation: Rotation): ImageSize {

@@ -1,37 +1,20 @@
-# plinth
+# Plinth
 
-Local-first, client-side image background remover. Zero backend, zero uploads, zero accounts.
+Plinth removes image backgrounds directly in your browser. Your images stay on your device: no uploads, backend, or account required. The first run downloads the processing model; later runs can reuse the browser cache.
 
-## Usage
+## Features
 
-Requires Node.js `24.22.1` via `nvm` and `pnpm`.
+- **Image input:** Drag and drop or select PNG, JPEG, and WebP images up to 15 MB.
+- **Background removal:** Follow processing stages and compare the original with the cutout in side-by-side views on desktop or stacked views on mobile. You can also view either image on its own.
+- **Crop and orientation:** Keep the full image by default, or crop freely or to a preset ratio: 1:1, 4:5, 5:4, 4:3, 3:4, 16:9, or 9:16. Rotate in 90° steps and flip horizontally or vertically.
+- **Background and export:** Keep the background transparent or fill it with a preset or custom color. Download as PNG or WebP with adjustable WebP quality.
 
-```sh
-nvm use          # reads .nvmrc (24.22.1)
-pnpm install
-pnpm dev
-```
+## Screenshots
 
-Open the dev URL, drop a PNG, JPG, or WebP image (max 15 MB), wait for processing, then download the result as PNG or WebP — transparent or with a solid background fill.
+### Desktop
 
-## Privacy
+![Plinth desktop editor comparing the original blue flower with the transparent cutout](docs/screenshots/desktop.jpg)
 
-Images are processed entirely in your browser with `@imgly/background-removal`. Files are never uploaded to a server.
+### Mobile
 
-## First run
-
-The first removal downloads the model/WASM assets (one-time, cached by your browser). Subsequent images reuse the cache, so processing should start faster.
-
-## Output
-
-Downloads are named `<original-name>-plinth.png` or `<original-name>-plinth.webp`.
-
-## Develop
-
-```sh
-pnpm vitest run
-pnpm tsc --noEmit
-pnpm build
-```
-
-<!-- Refresh the deployment from main. -->
+![Plinth mobile editor showing stacked original and cutout previews](docs/screenshots/mobile.jpg)

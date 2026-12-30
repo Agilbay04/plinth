@@ -7,16 +7,19 @@ interface TransformControlsProps {
   onFlipHorizontal: () => void;
   onFlipVertical: () => void;
   onResetTransform: () => void;
-  aspectPreset: AspectRatioPreset;
-  onAspectPresetChange: (preset: AspectRatioPreset) => void;
-  onResetCrop: () => void;
+  aspectPreset: AspectRatioPreset | null;
+  onAspectPresetChange: (preset: AspectRatioPreset | null) => void;
 }
 
-const PRESETS: { id: AspectRatioPreset; label: string }[] = [
+const PRESETS: { id: AspectRatioPreset | null; label: string }[] = [
+  { id: null, label: 'No crop' },
   { id: 'free', label: 'Free' },
   { id: '1:1', label: '1:1' },
   { id: '4:5', label: '4:5' },
   { id: '4:3', label: '4:3' },
+  { id: '5:4', label: '5:4' },
+  { id: '3:4', label: '3:4' },
+  { id: '9:16', label: '9:16' },
   { id: '16:9', label: '16:9' },
 ];
 
@@ -29,19 +32,18 @@ export default function TransformControls({
   onResetTransform,
   aspectPreset,
   onAspectPresetChange,
-  onResetCrop,
 }: TransformControlsProps) {
   const isIdentity =
     transform.rotation === 0 && !transform.flipHorizontal && !transform.flipVertical;
 
   return (
     <div className="transform-bar" aria-label="Crop and orientation controls">
-      <div className="toolbar-group">
+      <div className="toolbar-group crop-group">
         <span className="toolbar-label" id="crop-label">Crop</span>
-        <div className="segments" role="group" aria-labelledby="crop-label">
+        <div className="segments crop-presets" role="group" aria-labelledby="crop-label">
           {PRESETS.map((preset) => (
             <button
-              key={preset.id}
+              key={preset.label}
               type="button"
               aria-pressed={aspectPreset === preset.id}
               onClick={() => onAspectPresetChange(preset.id)}
@@ -51,9 +53,6 @@ export default function TransformControls({
           ))}
         </div>
       </div>
-      <button type="button" className="btn btn-compact" onClick={onResetCrop}>
-        Reset crop
-      </button>
 
       <span className="transform-separator" aria-hidden="true" />
 
