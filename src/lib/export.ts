@@ -61,9 +61,9 @@ export async function renderCutoutToBlob(
   if (!octx) throw new Error('Canvas is not available in this browser.');
 
   octx.translate(oriented.width / 2, oriented.height / 2);
-  octx.rotate((transform.rotation * Math.PI) / 180);
   if (transform.flipHorizontal) octx.scale(-1, 1);
   if (transform.flipVertical) octx.scale(1, -1);
+  octx.rotate((transform.rotation * Math.PI) / 180);
   octx.drawImage(img, -natural.width / 2, -natural.height / 2);
 
   const out = document.createElement('canvas');
@@ -104,9 +104,9 @@ export async function renderOrientedPreviewUrl(
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Canvas is not available in this browser.');
   ctx.translate(oriented.width / 2, oriented.height / 2);
-  ctx.rotate((transform.rotation * Math.PI) / 180);
   if (transform.flipHorizontal) ctx.scale(-1, 1);
   if (transform.flipVertical) ctx.scale(1, -1);
+  ctx.rotate((transform.rotation * Math.PI) / 180);
   ctx.drawImage(img, -natural.width / 2, -natural.height / 2);
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/png'),

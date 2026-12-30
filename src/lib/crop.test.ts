@@ -20,6 +20,7 @@ import {
   resetCropState,
   resizeCrop,
   rotateBy,
+  rotateTransformBy,
   type CropRect,
   type ImageSize,
 } from './crop';
@@ -41,6 +42,16 @@ describe('normalizeRotation / rotateBy', () => {
     expect(rotateBy(270, 90)).toBe(0);
     expect(rotateBy(0, -90)).toBe(270);
     expect(rotateBy(90, -90)).toBe(0);
+  });
+
+  it('rotates an existing screen-space flip along with the image', () => {
+    const flipped = { rotation: 0 as const, flipHorizontal: true, flipVertical: false };
+    for (const delta of [-90, 90]) {
+      const turned = rotateTransformBy(flipped, delta);
+      expect(turned).toEqual({ rotation: delta < 0 ? 270 : 90, flipHorizontal: false, flipVertical: true });
+      expect(rotateTransformBy(turned, -delta)).toEqual(flipped);
+    }
+    expect(rotateTransformBy(flipped, 180)).toEqual({ ...flipped, rotation: 180 });
   });
 });
 

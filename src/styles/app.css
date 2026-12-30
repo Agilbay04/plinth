@@ -239,6 +239,20 @@ a:focus-visible {
   text-align: right;
 }
 
+.progress-track[data-indeterminate='true'] .progress-bar { width: 28%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .processing-preview img { animation: processing-image-pulse 1.8s ease-in-out infinite alternate; }
+  .progress-track[data-indeterminate='true'] .progress-bar { animation: processing-progress-slide 1.4s ease-in-out infinite alternate; }
+}
+
+@keyframes processing-image-pulse { to { opacity: .94; } }
+@keyframes processing-progress-slide { to { transform: translateX(255%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-bar { transition: none; }
+}
+
 /* Preview */
 .preview-panel {
   flex: 1 1 auto;
@@ -334,6 +348,8 @@ a:focus-visible {
 .preview-frame {
   position: relative;
   flex: 0 0 auto;
+  width: var(--fit-width, auto);
+  height: var(--fit-height, auto);
   min-height: 0;
   min-width: 0;
   max-width: 100%;
@@ -479,9 +495,13 @@ a:focus-visible {
 
 .swatch-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
+
+.toolbar > .toolbar-group { min-width: 0; max-width: 100%; }
+.swatch-row > :is(.swatch, .color-input, .quality-value) { flex-shrink: 0; }
 
 .swatch {
   width: 32px;
@@ -546,7 +566,7 @@ input[type='range'] {
 
   .preview-body {
     grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, auto) minmax(0, auto);
+    grid-template-rows: none;
   }
 
   .preview-cell {
@@ -559,6 +579,20 @@ input[type='range'] {
     border-left: 0;
     border-top: 1px solid var(--border);
   }
+
+  /* Auto-height mobile cells must size from the oriented image, not their previous frame. */
+  .preview-stage { height: auto; }
+  .preview-frame {
+    width: min(100%, calc(75dvh * var(--preview-ratio)));
+    height: auto;
+    aspect-ratio: var(--preview-ratio);
+  }
+  .preview-frame > img { position: absolute; inset: 0; }
+
+  .crop-presets.segments { display: flex; flex-wrap: wrap; gap: 4px; border: 0; }
+  .crop-presets.segments button { border: 1px solid var(--border); border-radius: var(--radius-md); }
+  .transform-bar .crop-group { flex-basis: 100%; min-width: 0; }
+  .transform-separator { display: none; }
 
   .preview-canvas {
     min-height: 0;

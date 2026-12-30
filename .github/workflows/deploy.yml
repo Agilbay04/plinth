@@ -49,8 +49,6 @@ jobs:
       DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '~/apps/plinth' }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS || secrets.DEPLOY_KNOWN_HOST }}
-      GHCR_USERNAME: ${{ secrets.GHCR_USERNAME || secrets.GHCR_USRNAME }}
-      GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
       APP_PORT: ${{ vars.APP_PORT || '3033' }}
       PORTFOLIO_IMAGE: ghcr.io/agilbay04/plinth:${{ github.sha }}
     steps:
@@ -63,8 +61,8 @@ jobs:
       - uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
-          username: ${{ env.GHCR_USERNAME }}
-          password: ${{ env.GHCR_TOKEN }}
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
       - uses: docker/build-push-action@v7.4.0
         with:
           context: .

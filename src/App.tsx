@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import Dropzone from './components/Dropzone';
 import PreviewCanvas, { type ViewMode } from './components/PreviewCanvas';
 import Toolbar from './components/Toolbar';
@@ -11,9 +12,9 @@ import {
   fullCrop,
   largestCenteredCrop,
   orientedSize,
-  resetCropState,
   rotateBy,
   rotateCropBy,
+  rotateTransformBy,
   type AspectRatioPreset,
   type CropRect,
   type ImageSize,
@@ -61,7 +62,7 @@ export default function App() {
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [transform, setTransform] = useState<TransformState>(IDENTITY_TRANSFORM);
-  const [aspectPreset, setAspectPreset] = useState<AspectRatioPreset>('free');
+  const [aspectPreset, setAspectPreset] = useState<AspectRatioPreset | null>(null);
   const [crop, setCrop] = useState<CropRect | null>(null);
 
   const requestIdRef = useRef(0);
@@ -87,7 +88,7 @@ export default function App() {
     setExportError(null);
     setIsExporting(false);
     setTransform(IDENTITY_TRANSFORM);
-    setAspectPreset('free');
+    setAspectPreset(null);
     setCrop(null);
   }, [revokeRef]);
 
@@ -112,7 +113,7 @@ export default function App() {
       revokeRef(cutoutUrlRef);
       setExportError(null);
       setTransform(IDENTITY_TRANSFORM);
-      setAspectPreset('free');
+      setAspectPreset(null);
       setCrop(null);
 
       const originalUrl = URL.createObjectURL(file);
@@ -121,17 +122,20 @@ export default function App() {
         kind: 'processing',
         originalUrl,
         originalFile: file,
-        progress: { stage: 'Preparing', percent: 0 },
+        progress: { stage: 'Preparing image', percent: null },
       });
 
       try {
         const blob = await removeImageBackground(file, (progress) => {
           if (requestIdRef.current !== requestId) return;
-          setState((prev) =>
+          const updateProgress = () => setState((prev) =>
             prev.kind === 'processing'
               ? { ...prev, progress }
               : prev,
           );
+          // Commit the inference milestone before the engine starts CPU-heavy work.
+          if (progress.stage === 'Removing background') flushSync(updateProgress);
+          else updateProgress();
         });
         if (requestIdRef.current !== requestId) return;
 
@@ -150,7 +154,6 @@ export default function App() {
           cutoutSize: blob.size,
           naturalSize,
         });
-        setCrop(fullCrop(naturalSize));
         setView('split');
       } catch {
         if (requestIdRef.current !== requestId) return;
@@ -166,19 +169,19 @@ export default function App() {
   const oriented =
     state.kind === 'ready' ? orientedSize(state.naturalSize, transform.rotation) : null;
   const effectiveCrop: CropRect | null =
-    state.kind === 'ready' && crop && oriented
+    state.kind === 'ready' && crop && oriented && aspectPreset
       ? clampCropToOriented(crop, state.naturalSize, transform.rotation, aspectPreset)
       : null;
 
   const handleRotate = useCallback(
     (delta: number) => {
-      setTransform((prev) => ({ ...prev, rotation: rotateBy(prev.rotation, delta) }));
-      if (state.kind === 'ready') {
+      setTransform((prev) => rotateTransformBy(prev, delta));
+      if (state.kind === 'ready' && aspectPreset) {
         const prevOriented = orientedSize(state.naturalSize, transform.rotation);
         const nextRotation = rotateBy(transform.rotation, delta);
         setCrop((current) => {
-          const base = current ?? fullCrop(prevOriented);
-          const rotated = rotateCropBy(base, prevOriented, delta);
+          if (!current) return null;
+          const rotated = rotateCropBy(current, prevOriented, delta);
           return clampCropToOriented(rotated, state.naturalSize, nextRotation, aspectPreset);
         });
       }
@@ -190,44 +193,34 @@ export default function App() {
     setTransform((prev) => ({ ...prev, flipHorizontal: !prev.flipHorizontal }));
     if (state.kind !== 'ready') return;
     const bounds = orientedSize(state.naturalSize, transform.rotation);
-    setCrop((current) => flipCropHorizontal(current ?? fullCrop(bounds), bounds));
+    setCrop((current) => current ? flipCropHorizontal(current, bounds) : null);
   }, [state, transform.rotation]);
 
   const handleFlipVertical = useCallback(() => {
     setTransform((prev) => ({ ...prev, flipVertical: !prev.flipVertical }));
     if (state.kind !== 'ready') return;
     const bounds = orientedSize(state.naturalSize, transform.rotation);
-    setCrop((current) => flipCropVertical(current ?? fullCrop(bounds), bounds));
+    setCrop((current) => current ? flipCropVertical(current, bounds) : null);
   }, [state, transform.rotation]);
 
   const handleAspectPreset = useCallback(
-    (preset: AspectRatioPreset) => {
+    (preset: AspectRatioPreset | null) => {
       setAspectPreset(preset);
       if (state.kind !== 'ready') return;
       const bounds = orientedSize(state.naturalSize, transform.rotation);
-      setCrop(largestCenteredCrop(bounds, preset));
+      setCrop(preset ? largestCenteredCrop(bounds, preset) : null);
     },
     [state, transform.rotation],
   );
 
-  const handleResetCrop = useCallback(() => {
-    if (state.kind !== 'ready') return;
-    const bounds = orientedSize(state.naturalSize, transform.rotation);
-    const next = resetCropState(bounds);
-    setAspectPreset(next.preset);
-    setCrop(next.crop);
-  }, [state, transform.rotation]);
-
   const handleResetTransform = useCallback(() => {
     setTransform(IDENTITY_TRANSFORM);
-    if (state.kind === 'ready') {
-      setCrop(fullCrop(state.naturalSize));
-      setAspectPreset('free');
-    }
-  }, [state]);
+    setCrop(null);
+    setAspectPreset(null);
+  }, []);
 
   const handleDownload = useCallback(async () => {
-    if (state.kind !== 'ready' || !effectiveCrop) return;
+    if (state.kind !== 'ready') return;
     setIsExporting(true);
     setExportError(null);
     try {
@@ -286,20 +279,21 @@ export default function App() {
             <div className="processing-preview">
               <img src={state.originalUrl} alt={`Original image: ${state.originalFile.name}`} />
             </div>
-            <div aria-live="polite">
+            <div>
               <div className="progress-row">
-                <span>{state.progress.stage}</span>
+                <span id="processing-stage" role="status">{state.progress.stage}</span>
                 <div
                   className="progress-track"
+                  data-indeterminate={state.progress.percent === null}
                   role="progressbar"
-                  aria-valuenow={state.progress.percent}
+                  aria-valuenow={state.progress.percent ?? undefined}
                   aria-valuemin={0}
                   aria-valuemax={100}
-                  aria-label={`${state.progress.stage} ${state.progress.percent}%`}
+                  aria-labelledby="processing-stage"
                 >
-                  <div className="progress-bar" style={{ width: `${state.progress.percent}%` }} />
+                  <div className="progress-bar" style={state.progress.percent === null ? undefined : { width: `${state.progress.percent}%` }} />
                 </div>
-                <span className="progress-pct">{state.progress.percent}%</span>
+                {state.progress.percent !== null && <span className="progress-pct" aria-hidden="true">{state.progress.percent}%</span>}
               </div>
             </div>
             <div>
@@ -310,7 +304,7 @@ export default function App() {
           </div>
         )}
 
-        {state.kind === 'ready' && oriented && effectiveCrop && (
+        {state.kind === 'ready' && oriented && (
           <div className="preview-panel">
             <div className="view-toggle" role="group" aria-label="Preview view">
               <button type="button" aria-pressed={view === 'split'} onClick={() => setView('split')}>
@@ -333,10 +327,10 @@ export default function App() {
               cutoutSize={state.cutoutSize}
               naturalSize={oriented}
               transform={transform}
-              crop={effectiveCrop}
-              aspectPreset={aspectPreset}
+              crop={effectiveCrop ?? fullCrop(oriented)}
+              aspectPreset={aspectPreset ?? 'free'}
               onCropChange={setCrop}
-              interactable
+              interactable={effectiveCrop !== null}
             />
             <TransformControls
               transform={transform}
@@ -347,7 +341,6 @@ export default function App() {
               onResetTransform={handleResetTransform}
               aspectPreset={aspectPreset}
               onAspectPresetChange={handleAspectPreset}
-              onResetCrop={handleResetCrop}
             />
             {exportError && (
               <div className="error-banner" role="alert" aria-live="polite">
