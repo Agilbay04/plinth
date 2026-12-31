@@ -1,6 +1,8 @@
+import type { Translate } from '../lib/i18n';
 import type { AspectRatioPreset, TransformState } from '../lib/crop';
 
 interface TransformControlsProps {
+  t: Translate;
   transform: TransformState;
   onRotateLeft: () => void;
   onRotateRight: () => void;
@@ -24,6 +26,7 @@ const PRESETS: { id: AspectRatioPreset | null; label: string }[] = [
 ];
 
 export default function TransformControls({
+  t,
   transform,
   onRotateLeft,
   onRotateRight,
@@ -37,18 +40,18 @@ export default function TransformControls({
     transform.rotation === 0 && !transform.flipHorizontal && !transform.flipVertical;
 
   return (
-    <div className="transform-bar" aria-label="Crop and orientation controls">
+    <div className="transform-bar" aria-label={t('Crop and orientation controls')}>
       <div className="toolbar-group crop-group">
-        <span className="toolbar-label" id="crop-label">Crop</span>
+        <span className="toolbar-label" id="crop-label">{t('Crop')}</span>
         <div className="segments crop-presets" role="group" aria-labelledby="crop-label">
           {PRESETS.map((preset) => (
             <button
-              key={preset.label}
+              key={preset.id === null ? t('No crop') : preset.id === 'free' ? t('Free') : preset.label}
               type="button"
               aria-pressed={aspectPreset === preset.id}
               onClick={() => onAspectPresetChange(preset.id)}
             >
-              {preset.label}
+              {preset.id === null ? t('No crop') : preset.id === 'free' ? t('Free') : preset.label}
             </button>
           ))}
         </div>
@@ -57,21 +60,21 @@ export default function TransformControls({
       <span className="transform-separator" aria-hidden="true" />
 
       <div className="toolbar-group">
-        <span className="toolbar-label" id="rotate-label">Rotate</span>
+        <span className="toolbar-label" id="rotate-label">{t('Rotate')}</span>
         <div className="segments" role="group" aria-labelledby="rotate-label">
           <button
             type="button"
             onClick={onRotateLeft}
-            aria-label="Rotate left 90°"
-            title="Rotate left 90°"
+            aria-label={t('Rotate left 90°')}
+            title={t('Rotate left 90°')}
           >
             -90°
           </button>
           <button
             type="button"
             onClick={onRotateRight}
-            aria-label="Rotate right 90°"
-            title="Rotate right 90°"
+            aria-label={t('Rotate right 90°')}
+            title={t('Rotate right 90°')}
           >
             +90°
           </button>
@@ -79,25 +82,25 @@ export default function TransformControls({
       </div>
 
       <div className="toolbar-group">
-        <span className="toolbar-label" id="flip-label">Flip</span>
+        <span className="toolbar-label" id="flip-label">{t('Flip')}</span>
         <div className="segments" role="group" aria-labelledby="flip-label">
           <button
             type="button"
             aria-pressed={transform.flipHorizontal}
             onClick={onFlipHorizontal}
-            aria-label="Flip horizontal"
-            title="Flip horizontal"
+            aria-label={t('Flip horizontal')}
+            title={t('Flip horizontal')}
           >
-            Horizontal
+            {t('Horizontal')}
           </button>
           <button
             type="button"
             aria-pressed={transform.flipVertical}
             onClick={onFlipVertical}
-            aria-label="Flip vertical"
-            title="Flip vertical"
+            aria-label={t('Flip vertical')}
+            title={t('Flip vertical')}
           >
-            Vertical
+            {t('Vertical')}
           </button>
         </div>
       </div>
@@ -108,7 +111,7 @@ export default function TransformControls({
         onClick={onResetTransform}
         disabled={isIdentity}
       >
-        Reset transform
+        {t('Reset transform')}
       </button>
     </div>
   );

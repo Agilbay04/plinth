@@ -4,6 +4,7 @@ import Dropzone from './components/Dropzone';
 import PreviewCanvas, { type ViewMode } from './components/PreviewCanvas';
 import Toolbar from './components/Toolbar';
 import TransformControls from './components/TransformControls';
+import ThemeToggle from './components/ThemeToggle';
 import {
   IDENTITY_TRANSFORM,
   clampCropToOriented,
@@ -27,7 +28,9 @@ import {
   type OutputFormat,
 } from './lib/export';
 import { removeImageBackground, type NormalizedProgress } from './lib/removeBackground';
+import { getRemovalModel, REMOVAL_MODELS, type RemovalMode } from './lib/removalModels';
 import { validateImageFile } from './lib/validation';
+import { loadLanguage, saveLanguage, translate, type Message, type Params } from './lib/i18n';
 import './styles/tokens.css';
 import './styles/app.css';
 
@@ -42,7 +45,7 @@ type AppState =
       cutoutSize: number;
       naturalSize: ImageSize;
     }
-  | { kind: 'error'; message: string };
+  | { kind: 'error'; message: Message; params?: Params; originalFile?: File };
 
 function loadDimensions(url: string): Promise<ImageSize> {
   return new Promise((resolve) => {
@@ -54,18 +57,27 @@ function loadDimensions(url: string): Promise<ImageSize> {
 }
 
 export default function App() {
+  const [language, setLanguage] = useState(loadLanguage);
+  const t = translate(language);
+  useEffect(() => {
+    document.documentElement.lang = language;
+    saveLanguage(language);
+  }, [language]);
   const [state, setState] = useState<AppState>({ kind: 'idle' });
+  const [mode, setMode] = useState<RemovalMode>('standard');
+  const activeModel = getRemovalModel(mode);
   const [view, setView] = useState<ViewMode>('split');
   const [backgroundColor, setBackgroundColor] = useState<string | null>(null);
   const [format, setFormat] = useState<OutputFormat>('png');
   const [quality, setQuality] = useState(0.9);
   const [isExporting, setIsExporting] = useState(false);
-  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<Message | null>(null);
   const [transform, setTransform] = useState<TransformState>(IDENTITY_TRANSFORM);
   const [aspectPreset, setAspectPreset] = useState<AspectRatioPreset | null>(null);
   const [crop, setCrop] = useState<CropRect | null>(null);
 
   const requestIdRef = useRef(0);
+  const removalRef = useRef<AbortController | null>(null);
   const originalUrlRef = useRef<string | null>(null);
   const cutoutUrlRef = useRef<string | null>(null);
 
@@ -78,6 +90,8 @@ export default function App() {
 
   const reset = useCallback(() => {
     requestIdRef.current += 1;
+    removalRef.current?.abort();
+    removalRef.current = null;
     revokeRef(originalUrlRef);
     revokeRef(cutoutUrlRef);
     setState({ kind: 'idle' });
@@ -95,26 +109,33 @@ export default function App() {
   useEffect(() => {
     document.title = 'plinth';
     return () => {
+      requestIdRef.current += 1;
+      removalRef.current?.abort();
       revokeRef(originalUrlRef);
       revokeRef(cutoutUrlRef);
     };
   }, [revokeRef]);
 
-  const handleFile = useCallback(
-    async (file: File) => {
+  const processFile = useCallback(
+    async (file: File, removalMode: RemovalMode, keepEdits = false) => {
       const validation = validateImageFile(file);
       if (!validation.ok) {
-        setState({ kind: 'error', message: validation.error });
+        setState({ kind: 'error', message: validation.error, params: validation.params });
         return;
       }
 
       const requestId = ++requestIdRef.current;
+      removalRef.current?.abort();
+      const removal = new AbortController();
+      removalRef.current = removal;
       revokeRef(originalUrlRef);
       revokeRef(cutoutUrlRef);
       setExportError(null);
-      setTransform(IDENTITY_TRANSFORM);
-      setAspectPreset(null);
-      setCrop(null);
+      if (!keepEdits) {
+        setTransform(IDENTITY_TRANSFORM);
+        setAspectPreset(null);
+        setCrop(null);
+      }
 
       const originalUrl = URL.createObjectURL(file);
       originalUrlRef.current = originalUrl;
@@ -136,7 +157,7 @@ export default function App() {
           // Commit the inference milestone before the engine starts CPU-heavy work.
           if (progress.stage === 'Removing background') flushSync(updateProgress);
           else updateProgress();
-        });
+        }, removalMode, removal.signal);
         if (requestIdRef.current !== requestId) return;
 
         const cutoutUrl = URL.createObjectURL(blob);
@@ -159,12 +180,28 @@ export default function App() {
         if (requestIdRef.current !== requestId) return;
         setState({
           kind: 'error',
-          message: 'Background removal failed. Try a different image or a smaller file.',
+          message: removalMode === 'standard'
+            ? 'Background removal failed. Try a different image or a smaller file.'
+            : '{model} failed. Choose IMG.LY - IS-Net FP16 to retry this image.',
+          params: { model: getRemovalModel(removalMode).label },
+          originalFile: file,
         });
+      } finally {
+        if (removalRef.current === removal) removalRef.current = null;
       }
     },
     [revokeRef],
   );
+
+  const handleFile = useCallback((file: File) => processFile(file, mode), [mode, processFile]);
+
+  function chooseMode(next: RemovalMode) {
+    if (next === mode || state.kind === 'processing') return;
+    setMode(next);
+    if ((state.kind === 'ready' || state.kind === 'error') && state.originalFile) {
+      void processFile(state.originalFile, next, true);
+    }
+  }
 
   const oriented =
     state.kind === 'ready' ? orientedSize(state.naturalSize, transform.rotation) : null;
@@ -253,35 +290,120 @@ export default function App() {
         <div>
           <div className="wordmark">plinth</div>
           <div className="header-subtitle">
-            Client-side background removal. Files stay on your device.
+            {t('Client-side background removal. Files stay on your device.')}
           </div>
         </div>
-        <span className="privacy-tag">local only</span>
+        <div className="header-actions">
+          <span className="privacy-tag">{t('local only')}</span>
+          <div className="segments language-toggle" role="group" aria-label={t('Language')}>
+            <button type="button" lang="id" aria-label="Bahasa Indonesia" aria-pressed={language === 'id'} onClick={() => setLanguage('id')}>ID</button>
+            <button type="button" lang="en" aria-label="English" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
+          </div>
+          <ThemeToggle t={t} />
+        </div>
       </header>
 
       <main className="app-main">
-        {state.kind === 'idle' && <Dropzone onFile={handleFile} />}
-
-        {state.kind === 'error' && (
-          <>
-            <div className="error-banner" role="alert" aria-live="polite">
-              <span>{state.message}</span>
-              <button type="button" className="btn" onClick={reset}>
-                Try again
-              </button>
+        {state.kind !== 'processing' && (
+          <div className={state.kind === 'ready' ? 'workspace workspace--ready' : 'workspace'}>
+            <div className="removal-mode">
+              <label className="toolbar-label" htmlFor="removal-mode">{t('Removal model')}</label>
+              <select
+                id="removal-mode"
+                value={mode}
+                aria-describedby="removal-mode-hint"
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  const next = REMOVAL_MODELS.find((model) => model.mode === value);
+                  if (next) chooseMode(next.mode);
+                }}
+              >
+                {REMOVAL_MODELS.map(({ mode: value, label }) => <option key={value} value={value}>{label}</option>)}
+              </select>
+              <span id="removal-mode-hint">
+                {t(activeModel.use)} {t('Model download: ~{size} MB on first use.', { size: activeModel.sizeMb })}
+              </span>
             </div>
-            <Dropzone onFile={handleFile} />
-          </>
+          {state.kind === 'idle' && <Dropzone t={t} onFile={handleFile} />}
+
+          {state.kind === 'error' && (
+            <>
+              <div className="error-banner" role="alert" aria-live="polite">
+                <span>{t(state.message, state.params)}</span>
+                <button type="button" className="btn" onClick={reset}>
+                  {t('Try again')}
+                </button>
+              </div>
+              <Dropzone t={t} onFile={handleFile} />
+            </>
+          )}
+
+          {state.kind === 'ready' && oriented && (
+            <div className="preview-panel">
+              <div className="view-toggle" role="group" aria-label={t('Preview view')}>
+                <button type="button" aria-pressed={view === 'split'} onClick={() => setView('split')}>{t('Compare')}</button>
+                <button type="button" aria-pressed={view === 'cutout'} onClick={() => setView('cutout')}>{t('Cutout')}</button>
+                <button type="button" aria-pressed={view === 'original'} onClick={() => setView('original')}>{t('Original')}</button>
+              </div>
+              <PreviewCanvas
+                t={t}
+                originalUrl={state.originalUrl}
+                cutoutUrl={state.cutoutUrl}
+                view={view}
+                backgroundColor={backgroundColor}
+                originalName={state.originalFile.name}
+                originalSize={state.originalFile.size}
+                cutoutSize={state.cutoutSize}
+                naturalSize={oriented}
+                transform={transform}
+                crop={effectiveCrop ?? fullCrop(oriented)}
+                aspectPreset={aspectPreset ?? 'free'}
+                onCropChange={setCrop}
+                interactable={effectiveCrop !== null}
+              />
+              <section className="workspace-edit" aria-label={t('Editing tools')}>
+                <TransformControls
+                  t={t}
+                  transform={transform}
+                  onRotateLeft={() => handleRotate(-90)}
+                  onRotateRight={() => handleRotate(90)}
+                  onFlipHorizontal={handleFlipHorizontal}
+                  onFlipVertical={handleFlipVertical}
+                  onResetTransform={handleResetTransform}
+                  aspectPreset={aspectPreset}
+                  onAspectPresetChange={handleAspectPreset}
+                />
+              </section>
+              <section className="workspace-export" aria-label={t('Export settings')}>
+                {exportError && (
+                  <div className="error-banner" role="alert" aria-live="polite">{t(exportError)}</div>
+                )}
+                <Toolbar
+                  t={t}
+                  backgroundColor={backgroundColor}
+                  onBackgroundColorChange={setBackgroundColor}
+                  format={format}
+                  onFormatChange={setFormat}
+                  quality={quality}
+                  onQualityChange={setQuality}
+                  onDownload={handleDownload}
+                  onReset={reset}
+                  isExporting={isExporting}
+                />
+              </section>
+            </div>
+          )}
+          </div>
         )}
 
         {state.kind === 'processing' && (
           <div className="processing-panel">
             <div className="processing-preview">
-              <img src={state.originalUrl} alt={`Original image: ${state.originalFile.name}`} />
+              <img src={state.originalUrl} alt={t('Original image: {name}', { name: state.originalFile.name })} />
             </div>
             <div>
               <div className="progress-row">
-                <span id="processing-stage" role="status">{state.progress.stage}</span>
+                <span id="processing-stage" role="status">{t(state.progress.stage)}</span>
                 <div
                   className="progress-track"
                   data-indeterminate={state.progress.percent === null}
@@ -298,68 +420,12 @@ export default function App() {
             </div>
             <div>
               <button type="button" className="btn" onClick={reset}>
-                Cancel
+                {t('Cancel')}
               </button>
             </div>
           </div>
         )}
 
-        {state.kind === 'ready' && oriented && (
-          <div className="preview-panel">
-            <div className="view-toggle" role="group" aria-label="Preview view">
-              <button type="button" aria-pressed={view === 'split'} onClick={() => setView('split')}>
-                Split
-              </button>
-              <button type="button" aria-pressed={view === 'cutout'} onClick={() => setView('cutout')}>
-                Cutout
-              </button>
-              <button type="button" aria-pressed={view === 'original'} onClick={() => setView('original')}>
-                Original
-              </button>
-            </div>
-            <PreviewCanvas
-              originalUrl={state.originalUrl}
-              cutoutUrl={state.cutoutUrl}
-              view={view}
-              backgroundColor={backgroundColor}
-              originalName={state.originalFile.name}
-              originalSize={state.originalFile.size}
-              cutoutSize={state.cutoutSize}
-              naturalSize={oriented}
-              transform={transform}
-              crop={effectiveCrop ?? fullCrop(oriented)}
-              aspectPreset={aspectPreset ?? 'free'}
-              onCropChange={setCrop}
-              interactable={effectiveCrop !== null}
-            />
-            <TransformControls
-              transform={transform}
-              onRotateLeft={() => handleRotate(-90)}
-              onRotateRight={() => handleRotate(90)}
-              onFlipHorizontal={handleFlipHorizontal}
-              onFlipVertical={handleFlipVertical}
-              onResetTransform={handleResetTransform}
-              aspectPreset={aspectPreset}
-              onAspectPresetChange={handleAspectPreset}
-            />
-            {exportError && (
-              <div className="error-banner" role="alert" aria-live="polite">
-                <span>{exportError}</span>
-              </div>
-            )}
-            <Toolbar
-              backgroundColor={backgroundColor}
-              onBackgroundColorChange={setBackgroundColor}
-              format={format}
-              onFormatChange={setFormat}
-              quality={quality}
-              onQualityChange={setQuality}
-              onDownload={handleDownload}
-              onReset={reset}
-              isExporting={isExporting}
-            />
-          </div>
-        )}
       </main>
     </div>
   );

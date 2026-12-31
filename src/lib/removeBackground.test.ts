@@ -13,6 +13,39 @@ vi.mock('@imgly/background-removal', () => {
   } };
 });
 
+vi.mock('./detailRemoval', () => ({
+  removeWithDetail: async (_file: File, progress?: (value: { stage: string; percent: null }) => void, _signal?: AbortSignal, mode = 'detail') => {
+    progress?.({ stage: 'Removing background', percent: null });
+    return new Blob([`${mode}-cutout`], { type: 'image/png' });
+  },
+}));
+
+it('uses the Detail engine only when requested', async () => {
+  const file = new File([], 'fixture.png', { type: 'image/png' });
+  const progress = vi.fn();
+  const detail = await removeImageBackground(file, progress, 'detail');
+  expect(await detail.text()).toBe('detail-cutout');
+  expect(progress).toHaveBeenCalledWith({ stage: 'Removing background', percent: null });
+  expect(await (await removeImageBackground(file)).text()).toBe('');
+});
+
+it('routes BiRefNet full to its own model instead of the Lite variant', async () => {
+  const file = new File([], 'fixture.png', { type: 'image/png' });
+  expect(await (await removeImageBackground(file, undefined, 'full')).text()).toBe('full-cutout');
+});
+
+it('does not start a queued Detail job after it is cancelled', async () => {
+  const file = new File([], 'fixture.png', { type: 'image/png' });
+  const cancel = new AbortController();
+  const progress = vi.fn();
+  const active = removeImageBackground(file);
+  const queued = removeImageBackground(file, progress, 'detail', cancel.signal);
+  cancel.abort();
+  await expect(queued).rejects.toMatchObject({ name: 'AbortError' });
+  await active;
+  expect(progress).not.toHaveBeenCalled();
+});
+
 describe('background removal progress', () => {
   it('routes cached engine callbacks to each image, including overlapping requests', async () => {
     const file = new File([], 'fixture.png', { type: 'image/png' });

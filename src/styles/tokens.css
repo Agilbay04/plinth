@@ -1,16 +1,18 @@
 :root {
-  --bg-app: #fafaf9;
-  --bg-surface: #ffffff;
-  --bg-subtle: #f4f4f5;
-  --bg-accent-soft: #eef4f0;
-  --text-primary: #18181b;
-  --text-secondary: #52525b;
-  --border: #e4e4e7;
-  --accent: #2d6a4f;
-  --accent-hover: #24553f;
-  --danger: #991b1b;
-  --danger-bg: #fef2f2;
-  --danger-border: #fecaca;
+  color-scheme: light dark;
+  --bg-app: light-dark(#fafaf9, #161917);
+  --bg-surface: light-dark(#ffffff, #202522);
+  --bg-subtle: light-dark(#f4f4f5, #2d342f);
+  --bg-accent-soft: light-dark(#eef4f0, #26392f);
+  --text-primary: light-dark(#18181b, #edf1ee);
+  --text-secondary: light-dark(#52525b, #acb9b0);
+  --border: light-dark(#e4e4e7, #3d4941);
+  --accent: light-dark(#2d6a4f, #95d8b4);
+  --accent-hover: light-dark(#24553f, #b1e8c9);
+  --on-accent: light-dark(#ffffff, #14271d);
+  --danger: light-dark(#991b1b, #fec2bb);
+  --danger-bg: light-dark(#fef2f2, #3b2727);
+  --danger-border: light-dark(#fecaca, #714742);
 
   --font-display: 'Instrument Serif', Georgia, serif;
   --font-ui: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -19,10 +21,13 @@
   --radius-md: 6px;
   --radius-lg: 8px;
 
-  --checker-a: #efefef;
-  --checker-b: #ffffff;
+  --checker-a: light-dark(#efefef, #2a312c);
+  --checker-b: light-dark(#ffffff, #373f39);
   --checker-size: 16px;
 }
+
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
 
 .checkerboard {
   background-color: var(--checker-b);
