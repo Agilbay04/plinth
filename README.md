@@ -1,20 +1,31 @@
 # Plinth
 
-Plinth removes image backgrounds directly in your browser. Your images stay on your device: no uploads, backend, or account required. The first run downloads the processing model; later runs can reuse the browser cache.
-
-## Features
-
-- **Image input:** Drag and drop or select PNG, JPEG, and WebP images up to 15 MB.
-- **Background removal:** Follow processing stages and compare the original with the cutout in side-by-side views on desktop or stacked views on mobile. You can also view either image on its own.
-- **Crop and orientation:** Keep the full image by default, or crop freely or to a preset ratio: 1:1, 4:5, 5:4, 4:3, 3:4, 16:9, or 9:16. Rotate in 90° steps and flip horizontally or vertically.
-- **Background and export:** Keep the background transparent or fill it with a preset or custom color. Download as PNG or WebP with adjustable WebP quality.
+Plinth removes image backgrounds directly in your browser. Your photos stay on your device: no uploads, account, or backend for image processing. Each model downloads on first use and can be reused from the browser cache.
 
 ## Screenshots
 
-### Desktop
+### Light
 
-![Plinth desktop editor comparing the original blue flower with the transparent cutout](docs/screenshots/desktop.jpg)
+![Plinth desktop workspace in light mode, comparing a product photo with its transparent cutout](docs/screenshots/light.jpg)
 
-### Mobile
+### Dark
 
-![Plinth mobile editor showing stacked original and cutout previews](docs/screenshots/mobile.jpg)
+![Plinth desktop workspace in dark mode with the same before-and-after comparison](docs/screenshots/dark.jpg)
+
+## Features
+
+- **Image input:** Drop or select a PNG, JPEG, or WebP image up to 15 MB.
+- **Interface language:** Switch between Indonesian and English without resetting the current edit.
+- **Appearance:** Use the header icon to switch between System, Light, and Dark.
+- **Background removal:** Switch models to reprocess the same image without selecting it again.
+- **Preview:** Drag the before-and-after slider, view either image on its own, or inspect cutout edges with the 2× magnifier.
+- **Editing:** Crop freely or with an aspect-ratio preset, rotate in 90° steps, and flip horizontally or vertically.
+- **Export:** Keep the background transparent or choose a solid color. Save as PNG or WebP with adjustable WebP quality.
+
+## Models
+
+- [IMG.LY - IS-Net FP16](https://github.com/imgly/background-removal-js) · **~88 MB**. Default for people, products, and everyday photos.
+- [shozebDev - BiRefNet-Lite FP16](https://huggingface.co/shozebDev/birefnet-lite-512-onnx) · **~98 MB**. An alternative for product photos and other objects.
+- [onnx-community - BiRefNet 512 FP16](https://huggingface.co/onnx-community/BiRefNet_512x512-ONNX) · **~473 MB**. The full model for complex subjects; best tried on a capable desktop.
+
+Sizes refer to model downloads, not photo uploads. See the [BiRefNet and BiRefNet-Lite license notice](public/licenses/BiRefNet.txt).

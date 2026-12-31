@@ -1,6 +1,8 @@
+import type { Translate } from '../lib/i18n';
 import { clampQuality, type OutputFormat } from '../lib/export';
 
 interface ToolbarProps {
+  t: Translate;
   backgroundColor: string | null;
   onBackgroundColorChange: (value: string | null) => void;
   format: OutputFormat;
@@ -15,6 +17,7 @@ interface ToolbarProps {
 const PRESETS = ['#FFFFFF', '#18181B', '#F4F4F5'] as const;
 
 export default function Toolbar({
+  t,
   backgroundColor,
   onBackgroundColorChange,
   format,
@@ -30,9 +33,9 @@ export default function Toolbar({
     : '#2D6A4F';
 
   return (
-    <div className="toolbar" aria-label="Export controls">
+    <div className="toolbar" aria-label={t('Export controls')}>
       <div className="toolbar-group">
-        <span className="toolbar-label" id="bg-label">Background</span>
+        <span className="toolbar-label" id="bg-label">{t('Background')}</span>
         <div className="swatch-row" role="group" aria-labelledby="bg-label">
           <button
             type="button"
@@ -41,7 +44,7 @@ export default function Toolbar({
             aria-pressed={backgroundColor === null}
             onClick={() => onBackgroundColorChange(null)}
           >
-            Transparent
+            {t('Transparent')}
           </button>
           {PRESETS.map((color) => (
             <button
@@ -49,7 +52,7 @@ export default function Toolbar({
               type="button"
               className="swatch"
               style={{ backgroundColor: color }}
-              aria-label={`Background ${color}`}
+              aria-label={t('Background {color}', { color })}
               aria-pressed={backgroundColor === color}
               onClick={() => onBackgroundColorChange(color)}
             />
@@ -58,7 +61,7 @@ export default function Toolbar({
             type="color"
             className="color-input"
             value={customValue}
-            aria-label="Custom background color"
+            aria-label={t('Custom background color')}
             onChange={(event) => onBackgroundColorChange(event.target.value.toUpperCase())}
           />
           {backgroundColor && (
@@ -68,7 +71,7 @@ export default function Toolbar({
       </div>
 
       <div className="toolbar-group">
-        <span className="toolbar-label" id="fmt-label">Format</span>
+        <span className="toolbar-label" id="fmt-label">{t('Format')}</span>
         <div className="segments" role="group" aria-labelledby="fmt-label">
           <button
             type="button"
@@ -90,7 +93,7 @@ export default function Toolbar({
       {format === 'webp' && (
         <div className="toolbar-group">
           <label className="toolbar-label" htmlFor="quality-slider">
-            Quality <span className="quality-value">{clampQuality(quality).toFixed(2)}</span>
+            {t('Quality')} <span className="quality-value">{clampQuality(quality).toFixed(2)}</span>
           </label>
           <input
             id="quality-slider"
@@ -106,10 +109,10 @@ export default function Toolbar({
 
       <div className="toolbar-actions">
         <button type="button" className="btn" onClick={onReset}>
-          New image
+          {t('New image')}
         </button>
         <button type="button" className="btn btn-primary" onClick={onDownload} disabled={isExporting}>
-          {isExporting ? 'Preparing…' : 'Download'}
+          {t(isExporting ? 'Preparing…' : 'Download')}
         </button>
       </div>
     </div>

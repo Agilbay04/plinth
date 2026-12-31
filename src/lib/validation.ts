@@ -1,3 +1,5 @@
+import type { Message, Params } from './i18n';
+
 export const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024;
 
 export const ALLOWED_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
@@ -12,7 +14,7 @@ export interface FileLike {
 
 export type ValidationResult =
   | { ok: true; mimeType: AllowedMimeType }
-  | { ok: false; error: string };
+  | { ok: false; error: Message; params?: Params };
 
 const EXTENSION_TO_MIME: Record<string, AllowedMimeType> = {
   png: 'image/png',
@@ -51,7 +53,8 @@ export function validateImageFile(file: FileLike): ValidationResult {
   if (file.size > MAX_FILE_SIZE_BYTES) {
     return {
       ok: false,
-      error: `File is ${formatBytes(file.size)}, over the 15 MB limit. Choose a smaller image.`,
+      error: 'File is {size}, over the 15 MB limit. Choose a smaller image.',
+      params: { size: formatBytes(file.size) },
     };
   }
 

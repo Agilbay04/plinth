@@ -1,11 +1,13 @@
+import type { Translate } from '../lib/i18n';
 import { useRef, useState } from 'react';
 import { MAX_FILE_SIZE_BYTES, formatBytes } from '../lib/validation';
 
 interface DropzoneProps {
+  t: Translate;
   onFile: (file: File) => void;
 }
 
-export default function Dropzone({ onFile }: DropzoneProps) {
+export default function Dropzone({ t, onFile }: DropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragOver, setIsDragOver] = useState(false);
 
@@ -36,7 +38,7 @@ export default function Dropzone({ onFile }: DropzoneProps) {
       className={`dropzone${isDragOver ? ' is-drag-over' : ''}`}
       role="button"
       tabIndex={0}
-      aria-label="Upload an image to remove its background"
+      aria-label={t('Upload an image to remove its background')}
       onClick={openPicker}
       onKeyDown={handleKeyDown}
       onDragOver={(event) => {
@@ -46,20 +48,19 @@ export default function Dropzone({ onFile }: DropzoneProps) {
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
     >
-      <div className="dropzone-title">Drop an image</div>
+      <div className="dropzone-title">{t('Drop an image')}</div>
       <p className="dropzone-hint">
-        PNG, JPG, or WebP up to {formatBytes(MAX_FILE_SIZE_BYTES)}. Processed locally in your
-        browser — nothing is uploaded.
+        {t('PNG, JPG, or WebP up to {size}. Processed locally in your browser — nothing is uploaded.', { size: formatBytes(MAX_FILE_SIZE_BYTES) })}
       </p>
       <button type="button" className="btn btn-primary dropzone-button" onClick={(event) => { event.stopPropagation(); openPicker(); }}>
-        Choose image
+        {t('Choose image')}
       </button>
       <input
         ref={inputRef}
         className="visually-hidden-input"
         type="file"
         accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp"
-        aria-label="Choose an image file"
+        aria-label={t('Choose an image file')}
         onChange={handleChange}
       />
     </div>

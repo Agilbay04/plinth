@@ -1,7 +1,12 @@
 import { removeBackground as imglyRemoveBackground } from '@imgly/background-removal';
 
+import type { RemovalMode } from './removalModels';
+
+export type ProgressStage = 'Downloading model' | 'Downloading BiRefNet' | 'Downloading BiRefNet-Lite'
+  | 'Preparing image' | 'Removing background' | 'Applying mask' | 'Encoding result' | 'Processing';
+
 export interface NormalizedProgress {
-  stage: string;
+  stage: ProgressStage;
   percent: number | null;
 }
 
@@ -30,6 +35,7 @@ export function normalizeProgress(
 let queue: Promise<unknown> = Promise.resolve();
 let listener: ((progress: NormalizedProgress) => void) | undefined;
 const engineConfig = {
+  model: 'isnet_fp16' as const,
   progress: (key: string, current: number, total: number) => listener?.(normalizeProgress(key, current, total)),
   output: { format: 'image/png' as const, quality: 1 },
 };
@@ -37,8 +43,15 @@ const engineConfig = {
 export function removeImageBackground(
   file: File,
   onProgress?: (progress: NormalizedProgress) => void,
+  mode: RemovalMode = 'standard',
+  signal?: AbortSignal,
 ): Promise<Blob> {
   const job = queue.then(async () => {
+    signal?.throwIfAborted();
+    if (mode !== 'standard') {
+      const { removeWithDetail } = await import('./detailRemoval');
+      return removeWithDetail(file, onProgress, signal, mode);
+    }
     listener = onProgress;
     try {
       return await imglyRemoveBackground(file, engineConfig);
