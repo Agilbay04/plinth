@@ -3,7 +3,7 @@ import { removeBackground as imglyRemoveBackground } from '@imgly/background-rem
 import type { RemovalMode } from './removalModels';
 
 export type ProgressStage = 'Downloading model' | 'Downloading BiRefNet' | 'Downloading BiRefNet-Lite'
-  | 'Preparing image' | 'Removing background' | 'Applying mask' | 'Encoding result' | 'Processing';
+  | 'Preparing image' | 'Removing background' | 'Applying mask' | 'Applying object selection' | 'Encoding result' | 'Processing';
 
 export interface NormalizedProgress {
   stage: ProgressStage;
