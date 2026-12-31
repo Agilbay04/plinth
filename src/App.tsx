@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import Dropzone from './components/Dropzone';
+import ObjectPicker from './components/ObjectPicker';
 import PreviewCanvas, { type ViewMode } from './components/PreviewCanvas';
 import Toolbar from './components/Toolbar';
 import TransformControls from './components/TransformControls';
@@ -29,6 +30,7 @@ import {
 } from './lib/export';
 import { removeImageBackground, type NormalizedProgress } from './lib/removeBackground';
 import { getRemovalModel, REMOVAL_MODELS, type RemovalMode } from './lib/removalModels';
+import { applyObjectSelection, type ObjectSelection } from './lib/objectSelection';
 import { validateImageFile } from './lib/validation';
 import { loadLanguage, saveLanguage, translate, type Message, type Params } from './lib/i18n';
 import './styles/tokens.css';
@@ -36,6 +38,7 @@ import './styles/app.css';
 
 type AppState =
   | { kind: 'idle' }
+  | { kind: 'selecting'; originalUrl: string; originalFile: File }
   | { kind: 'processing'; originalUrl: string; originalFile: File; progress: NormalizedProgress }
   | {
       kind: 'ready';
@@ -44,8 +47,9 @@ type AppState =
       cutoutUrl: string;
       cutoutSize: number;
       naturalSize: ImageSize;
+      selection: ObjectSelection | null;
     }
-  | { kind: 'error'; message: Message; params?: Params; originalFile?: File };
+  | { kind: 'error'; message: Message; params?: Params; originalFile?: File; selection?: ObjectSelection | null };
 
 function loadDimensions(url: string): Promise<ImageSize> {
   return new Promise((resolve) => {
@@ -117,7 +121,7 @@ export default function App() {
   }, [revokeRef]);
 
   const processFile = useCallback(
-    async (file: File, removalMode: RemovalMode, keepEdits = false) => {
+    async (file: File, removalMode: RemovalMode, keepEdits = false, selection: ObjectSelection | null = null) => {
       const validation = validateImageFile(file);
       if (!validation.ok) {
         setState({ kind: 'error', message: validation.error, params: validation.params });
@@ -147,7 +151,7 @@ export default function App() {
       });
 
       try {
-        const blob = await removeImageBackground(file, (progress) => {
+        const cutout = await removeImageBackground(file, (progress) => {
           if (requestIdRef.current !== requestId) return;
           const updateProgress = () => setState((prev) =>
             prev.kind === 'processing'
@@ -158,6 +162,10 @@ export default function App() {
           if (progress.stage === 'Removing background') flushSync(updateProgress);
           else updateProgress();
         }, removalMode, removal.signal);
+        if (requestIdRef.current !== requestId) return;
+        if (selection) setState((prev) => prev.kind === 'processing'
+          ? { ...prev, progress: { stage: 'Applying object selection', percent: null } } : prev);
+        const blob = selection ? await applyObjectSelection(cutout, selection) : cutout;
         if (requestIdRef.current !== requestId) return;
 
         const cutoutUrl = URL.createObjectURL(blob);
@@ -174,6 +182,7 @@ export default function App() {
           cutoutUrl,
           cutoutSize: blob.size,
           naturalSize,
+          selection,
         });
         setView('split');
       } catch {
@@ -185,6 +194,7 @@ export default function App() {
             : '{model} failed. Choose IMG.LY - IS-Net FP16 to retry this image.',
           params: { model: getRemovalModel(removalMode).label },
           originalFile: file,
+          selection,
         });
       } finally {
         if (removalRef.current === removal) removalRef.current = null;
@@ -193,13 +203,24 @@ export default function App() {
     [revokeRef],
   );
 
-  const handleFile = useCallback((file: File) => processFile(file, mode), [mode, processFile]);
+  function handleFile(file: File) {
+    const validation = validateImageFile(file);
+    if (!validation.ok) {
+      reset();
+      setState({ kind: 'error', message: validation.error, params: validation.params });
+      return;
+    }
+    reset();
+    const originalUrl = URL.createObjectURL(file);
+    originalUrlRef.current = originalUrl;
+    setState({ kind: 'selecting', originalUrl, originalFile: file });
+  }
 
   function chooseMode(next: RemovalMode) {
     if (next === mode || state.kind === 'processing') return;
     setMode(next);
     if ((state.kind === 'ready' || state.kind === 'error') && state.originalFile) {
-      void processFile(state.originalFile, next, true);
+      void processFile(state.originalFile, next, true, state.selection);
     }
   }
 
@@ -325,6 +346,15 @@ export default function App() {
               </span>
             </div>
           {state.kind === 'idle' && <Dropzone t={t} onFile={handleFile} />}
+
+          {state.kind === 'selecting' && (
+            <ObjectPicker t={t} url={state.originalUrl} name={state.originalFile.name}
+              onApply={(selection) => void processFile(state.originalFile, mode, false, selection)}
+              onCancel={reset} onImageError={() => {
+                revokeRef(originalUrlRef);
+                setState({ kind: 'error', message: 'That file could not be read. Try a different image.' });
+              }} />
+          )}
 
           {state.kind === 'error' && (
             <>

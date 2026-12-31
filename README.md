@@ -15,6 +15,7 @@ Plinth removes image backgrounds directly in your browser. Your photos stay on y
 ## Features
 
 - **Image input:** Drop or select a PNG, JPEG, or WebP image up to 15 MB.
+- **Object selection:** After choosing an image, keep all foreground objects or draw a separate loop around each object to keep. Processing starts after you confirm. Plinth removes the background and makes everything outside the selected areas transparent without cropping the image.
 - **Interface language:** Switch between Indonesian and English without resetting the current edit.
 - **Appearance:** Use the header icon to switch between System, Light, and Dark.
 - **Background removal:** Switch models to reprocess the same image without selecting it again.
