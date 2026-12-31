@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-31
+
+### Added
+
+- BiRefNet-Lite and BiRefNet as alternatives to the default IS-Net model. Switch models to reprocess the current image.
+- A before-and-after comparison slider and a 2× magnifier for inspecting cutout edges.
+- Indonesian and English interface languages, plus System, Light, and Dark appearance settings.
+
+### Changed
+
+- Desktop editing and export controls sit beside the preview, leaving more room for portrait images.
+
 ## [0.1.1] - 2026-12-30
 
 ### Added
